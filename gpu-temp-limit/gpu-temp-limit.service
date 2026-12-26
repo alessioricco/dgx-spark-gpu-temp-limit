@@ -1,0 +1,13 @@
+[Unit]
+Description=Slow the graphics chip down when the Spark is too hot
+After=nvidia-persistenced.service
+
+[Service]
+EnvironmentFile=-/etc/default/gpu-temp-limit
+ExecStart=/usr/local/sbin/gpu-temp-limit
+ExecStopPost=-/usr/bin/nvidia-smi -rgc
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

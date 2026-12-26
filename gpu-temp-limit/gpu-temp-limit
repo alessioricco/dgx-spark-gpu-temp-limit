@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Keeps the DGX Spark cool: slows the graphics chip down when it is hot, speeds it up again when it is cool.
+# Settings (change them in /etc/default/gpu-temp-limit, then: sudo systemctl restart gpu-temp-limit)
+GPU_MAX=${GPU_MAX:-80}        # graphics chip, in C: above this, slow down one step
+BOARD_MAX=${BOARD_MAX:-90}    # hottest sensor on the board, in C: above this, slow down one step
+COOL_BY=${COOL_BY:-7}         # speed up only when both are this many degrees below the limits...
+COOL_FOR=${COOL_FOR:-10}      # ...for this many checks in a row
+EVERY=${EVERY:-3}             # seconds between checks
+SPEEDS=(${SPEEDS:-2200 1900 1600 1300 1000 700})   # MHz. The first one is the top speed, even when cool.
+# Why 2200 and not full speed: the Spark can lose power suddenly under heavy load, with nothing in the logs.
+# Other owners stopped it with this cap: https://github.com/tonyd2wild/DGX-Spark-Hard-Poweroff-Fix
+DRY=${DRY:-0}                 # 1 = only say what it would do
+
+say() { echo "$(date +%T) $*"; }
+set_speed() {
+  [ "$DRY" = 1 ] && return 0
+  if [ "$1" = 0 ]; then nvidia-smi -rgc >/dev/null; else nvidia-smi -lgc "300,$1" >/dev/null; fi
+}
+read_temps() {
+  if [ -n "$FAKE" ]; then read -r gpu board <&3 || exit 0; return; fi
+  gpu=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1)
+  board=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1); board=$((${board:-0} / 1000))
+}
+[ -n "$FAKE" ] && exec 3< "$FAKE"
+if [ "$DRY" != 1 ]; then
+  [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
+  set_speed "${SPEEDS[0]}" || { echo "This chip refused a speed limit. Nothing was changed."; exit 1; }
+fi
+trap 'set_speed 0; say "stopped, no limit any more"' EXIT
+trap 'exit 0' INT TERM
+i=0; cool=0; last=$((${#SPEEDS[@]} - 1)); say "started: graphics ${GPU_MAX}C, board ${BOARD_MAX}C, top speed ${SPEEDS[0]} MHz"
+while true; do
+  read_temps
+  [[ "$gpu" =~ ^[0-9]+$ ]] || { gpu=999; }        # can't read it: be careful, act as if it is hot
+  step=0
+  if [ "$gpu" -ge $((GPU_MAX + 5)) ] || [ "$board" -ge $((BOARD_MAX + 5)) ]; then step=2
+  elif [ "$gpu" -ge "$GPU_MAX" ] || [ "$board" -ge "$BOARD_MAX" ]; then step=1; fi
+  if [ $step -gt 0 ]; then
+    cool=0; n=$((i + step)); [ $n -gt $last ] && n=$last
+  elif [ "$gpu" -le $((GPU_MAX - COOL_BY)) ] && [ "$board" -le $((BOARD_MAX - COOL_BY)) ]; then
+    cool=$((cool + 1)); n=$i; if [ $cool -ge "$COOL_FOR" ] && [ $i -gt 0 ]; then n=$((i - 1)); cool=0; fi
+  else cool=0; n=$i; fi
+  if [ $n != $i ]; then
+    if set_speed "${SPEEDS[$n]}"; then i=$n; s=${SPEEDS[$i]}; [ "$s" = 0 ] && s="no limit" || s="$s MHz"; say "graphics ${gpu}C, board ${board}C -> $s"
+    else say "could not change the speed"; fi
+  fi
+  [ -n "$FAKE" ] || sleep "$EVERY"
+done
