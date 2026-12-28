@@ -57,7 +57,7 @@ It checks the temperature every 3 seconds.
 | Chip at 80 °C or more, or board at 90 °C or more | One step slower |
 | 5 °C or more above either limit | Two steps slower |
 | Both at least 7 °C below the limits, for 10 checks (about 30 seconds) | One step faster |
-| It can't read the chip's temperature | Slows down, to be safe |
+| It can't read the chip's or the board's temperature | Slows down, to be safe |
 
 The steps are: 2200, 1900, 1600, 1300, 1000, 700 MHz. It never goes above 2200 MHz, even when
 cool. One owner measured about 5% less speed with this cap.

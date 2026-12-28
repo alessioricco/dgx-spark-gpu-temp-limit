@@ -19,7 +19,8 @@ set_speed() {
 read_temps() {
   if [ -n "$FAKE" ]; then read -r gpu board <&3 || exit 0; return; fi
   gpu=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1)
-  board=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1); board=$((${board:-0} / 1000))
+  board=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
+  if [[ "$board" =~ ^[0-9]+$ ]]; then board=$((board / 1000)); else board=; fi
 }
 [ -n "$FAKE" ] && exec 3< "$FAKE"
 if [ "$DRY" != 1 ]; then
@@ -31,7 +32,9 @@ trap 'exit 0' INT TERM
 i=0; cool=0; last=$((${#SPEEDS[@]} - 1)); say "started: graphics ${GPU_MAX}C, board ${BOARD_MAX}C, top speed ${SPEEDS[0]} MHz"
 while true; do
   read_temps
-  [[ "$gpu" =~ ^[0-9]+$ ]] || { gpu=999; }        # can't read it: be careful, act as if it is hot
+  # can't read one of them: be careful, act as if it is hot
+  [[ "$gpu" =~ ^[0-9]+$ ]] || gpu=999
+  [[ "$board" =~ ^[0-9]+$ ]] || board=999
   step=0
   if [ "$gpu" -ge $((GPU_MAX + 5)) ] || [ "$board" -ge $((BOARD_MAX + 5)) ]; then step=2
   elif [ "$gpu" -ge "$GPU_MAX" ] || [ "$board" -ge "$BOARD_MAX" ]; then step=1; fi
