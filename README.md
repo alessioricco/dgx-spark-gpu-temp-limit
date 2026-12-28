@@ -26,7 +26,7 @@ system thermal zones.
 | GPU temperature reaches 80 °C, or board temperature reaches 90 °C | Lower the clock by one step |
 | Either temperature is at least 5 °C above its limit | Lower the clock by two steps |
 | Both temperatures are at least 7 °C below their limits for 10 consecutive checks | Raise the clock by one step |
-| GPU temperature cannot be read | Treat it as hot and lower the clock |
+| GPU or board temperature cannot be read | Treat it as hot and lower the clock by two steps |
 
 The default clock steps are 2200, 1900, 1600, 1300, 1000, and 700 MHz. The service does not
 raise the clock above 2200 MHz, even when the system is cool. On shutdown it removes the clock
