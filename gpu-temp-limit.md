@@ -3,8 +3,8 @@
 A small script that slows the graphics chip down when the Spark is too hot, and gives the
 speed back when it is cool.
 
-- **Machine:** DGX Spark (`turing`, connect with `ssh dgx`)
-- **Files:** `~/github/gpu-temp-limit/` on the Spark
+- **Machine:** NVIDIA DGX Spark
+- **Files:** the `gpu-temp-limit/` folder of this repository
 - **Written:** 26 December 2026, by Claude
 
 ## Why it exists
@@ -22,30 +22,32 @@ this script does that too. See the
 
 ## Install
 
-In a normal terminal on the Mac:
+On the Spark, from the root of this repository:
 
 ```bash
-ssh -t dgx 'sudo bash ~/github/gpu-temp-limit/install.sh'
+sudo bash gpu-temp-limit/install.sh
 ```
 
 It asks for the Spark's administrator password. At the end it should say `active (running)`.
 
 ## Check it
 
+On the Spark:
+
 ```bash
-ssh dgx systemctl is-active gpu-temp-limit
+systemctl is-active gpu-temp-limit
 ```
 
 It should answer `active`. To see what it has been doing:
 
 ```bash
-ssh dgx journalctl -u gpu-temp-limit -n 20 --no-pager
+sudo journalctl -u gpu-temp-limit -n 20 --no-pager
 ```
 
 To see the temperature and speed now:
 
 ```bash
-ssh dgx nvidia-smi --query-gpu=temperature.gpu,clocks.gr,utilization.gpu --format=csv
+nvidia-smi --query-gpu=temperature.gpu,clocks.gr,utilization.gpu --format=csv
 ```
 
 ## How it works
@@ -85,13 +87,13 @@ sudo systemctl restart gpu-temp-limit
 Stop it until the next restart. This also removes the speed limit:
 
 ```bash
-ssh -t dgx sudo systemctl stop gpu-temp-limit
+sudo systemctl stop gpu-temp-limit
 ```
 
 Remove it completely:
 
 ```bash
-ssh -t dgx 'sudo bash ~/github/gpu-temp-limit/install.sh remove'
+sudo bash gpu-temp-limit/install.sh remove
 ```
 
 ## The files
@@ -110,7 +112,7 @@ The installer creates these on the Spark:
 
 ## Good to know
 
-- It slows down **everything** that uses the graphics chip while it is hot, including Basalt.
+- It slows down **everything** that uses the graphics chip while it is hot.
 - It never closes a program.
 - The temperature can go a little over the limits before it reacts.
 - It is an extra protection. It doesn't replace fresh air around the machine.
@@ -122,18 +124,4 @@ The installer creates these on the Spark:
 - **"This chip refused a speed limit":** the script stops and changes nothing.
 - **`Unit gpu-temp-limit.service could not be found`:** it isn't installed. Run the install
   command again.
-- **The Spark stays slow after stopping it:** run `ssh -t dgx sudo nvidia-smi -rgc`.
-
-## Emergency copy
-
-The three files are also saved next to this note, in the folder `gpu-temp-limit`. To put them
-back on the Spark from the Mac:
-
-```bash
-cd "/Users/alessioricco/Documents/The Brain/Personal Knowledge/dgx"
-ssh dgx mkdir -p github
-scp -r gpu-temp-limit dgx:github/
-ssh -t dgx 'sudo bash ~/github/gpu-temp-limit/install.sh'
-```
-
-If you change the scripts on the Spark, copy them here again.
+- **The Spark stays slow after stopping it:** run `sudo nvidia-smi -rgc`.
